@@ -1,0 +1,982 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Street Fighter Adventure</title>
+
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #10131d;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  overflow-x: hidden;
+}
+
+h1 {
+  color: #ffcc33;
+  margin: 12px;
+  font-size: clamp(22px, 5vw, 36px);
+  text-shadow: 2px 3px #a22;
+}
+
+#gameWrap {
+  width: min(100%, 900px);
+  margin: auto;
+  position: relative;
+}
+
+canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: #222;
+  border: 3px solid #ffb52e;
+  border-radius: 8px;
+  touch-action: none;
+}
+
+#hud {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  gap: 8px;
+  padding: 9px;
+  background: #20283a;
+  font-size: 13px;
+}
+
+.bar {
+  width: 145px;
+  height: 13px;
+  background: #444;
+  border: 1px solid white;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.fill {
+  height: 100%;
+  width: 100%;
+  transition: width .15s;
+}
+
+#playerHealth { background: #28db64; }
+#enemyHealth { background: #f04444; }
+#stamina { background: #35baff; }
+
+#progress {
+  height: 8px;
+  background: #333;
+}
+
+#progressFill {
+  height: 100%;
+  width: 0%;
+  background: #ffc928;
+  transition: width .2s;
+}
+
+#mobileControls {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  padding: 10px;
+}
+
+.control {
+  background: linear-gradient(#455675,#202c43);
+  border: 2px solid #8196b9;
+  color: white;
+  padding: 15px 5px;
+  border-radius: 10px;
+  font-size: 17px;
+  font-weight: bold;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.control:active {
+  background: #e18b21;
+}
+
+.special {
+  background: linear-gradient(#e34d18,#9d180c);
+}
+
+#screen {
+  position: absolute;
+  inset: 0;
+  background: rgba(5,8,17,.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 5;
+}
+
+#screen h2 {
+  color: #ffcb36;
+  font-size: clamp(24px, 5vw, 38px);
+  margin-bottom: 15px;
+}
+
+#screen p {
+  line-height: 1.7;
+  max-width: 600px;
+  margin-bottom: 15px;
+}
+
+.mainBtn {
+  background: linear-gradient(#ffca39,#e77b15);
+  color: #191919;
+  border: none;
+  padding: 14px 35px;
+  border-radius: 8px;
+  font-size: 19px;
+  font-weight: bold;
+  cursor: pointer;
+  margin: 8px;
+}
+
+.instructions {
+  font-size: 14px;
+  color: #ddd;
+}
+
+@media(max-width:500px) {
+  #hud { font-size: 11px; }
+  .bar { width: 100px; }
+  .control { padding: 14px 2px; font-size: 14px; }
+}
+</style>
+</head>
+
+<body>
+
+<h1>🔥 STREET FIGHTER ADVENTURE 🔥</h1>
+
+<div id="gameWrap">
+
+  <div id="hud">
+    <div>
+      ❤️ AREN
+      <div class="bar"><div id="playerHealth" class="fill"></div></div>
+      <small id="healthText">100 / 100</small>
+    </div>
+
+    <div>
+      👹 ENEMY
+      <div class="bar"><div id="enemyHealth" class="fill"></div></div>
+      <small id="enemyText">Ready</small>
+    </div>
+
+    <div>
+      ⚡ STAMINA
+      <div class="bar"><div id="stamina" class="fill"></div></div>
+      <small id="staminaText">100</small>
+    </div>
+
+    <div>
+      🏆 SCORE <span id="score">0</span><br>
+      🪙 COINS <span id="coins">0</span><br>
+      LEVEL <span id="level">1</span>/5
+    </div>
+  </div>
+
+  <div id="progress">
+    <div id="progressFill"></div>
+  </div>
+
+  <canvas id="game" width="900" height="500"></canvas>
+
+  <div id="screen">
+    <h2>STREET FIGHTER ADVENTURE</h2>
+    <p>
+      Hero Aren must save his city from Kala Don and his dangerous gang.
+      Defeat the five bosses and restore peace!
+    </p>
+    <p class="instructions">
+      A / ← = Left | D / → = Right<br>
+      J = Punch | K = Kick | L = Block<br>
+      SPACE = Jump | U = Fire Punch
+    </p>
+    <button class="mainBtn" id="startBtn">▶ START GAME</button>
+    <p class="instructions">
+      Mobile players can use the action buttons below the game.
+    </p>
+  </div>
+
+</div>
+
+<div id="mobileControls">
+  <button class="control" data-key="left">⬅ LEFT</button>
+  <button class="control" data-key="right">RIGHT ➡</button>
+  <button class="control" data-key="jump">⬆ JUMP</button>
+  <button class="control" data-key="block">🛡 BLOCK</button>
+  <button class="control" data-key="punch">👊 PUNCH</button>
+  <button class="control" data-key="kick">🦵 KICK</button>
+  <button class="control special" data-key="special">🔥 FIRE</button>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const W = canvas.width;
+const H = canvas.height;
+
+const $ = id => document.getElementById(id);
+
+const levels = [
+  {name:"STREET FIGHT", bg:0, boss:"Street Boss"},
+  {name:"MARKET FIGHT", bg:1, boss:"Market Boss"},
+  {name:"ROOFTOP FIGHT", bg:2, boss:"Rooftop Boss"},
+  {name:"FACTORY FIGHT", bg:3, boss:"Factory Boss"},
+  {name:"FINAL BOSS", bg:4, boss:"KALA DON"}
+];
+
+const keys = {};
+
+let gameState = "menu";
+let level = 0;
+let score = 0;
+let coins = 0;
+let defeated = 0;
+let shake = 0;
+let frame = 0;
+let enemies = [];
+let particles = [];
+let potions = [];
+let message = "";
+let messageTimer = 0;
+let attackCooldown = 0;
+let potionCount = 0;
+
+const player = {
+  x:150,
+  y:370,
+  w:45,
+  h:90,
+  hp:100,
+  stamina:100,
+  speed:4,
+  facing:1,
+  jump:0,
+  vy:0,
+  blocking:false,
+  attack:0,
+  attackType:"",
+  hurt:0
+};
+
+let enemy = null;
+
+function sound(freq=180,duration=.1,type="square") {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const audio = new AC();
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+
+    osc.connect(gain);
+    gain.connect(audio.destination);
+
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(.08,audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+      .001,audio.currentTime+duration
+    );
+
+    osc.start();
+    osc.stop(audio.currentTime+duration);
+    osc.onended = () => audio.close();
+  } catch(e) {}
+}
+
+function showMessage(text,time=100) {
+  message=text;
+  messageTimer=time;
+}
+
+function createEnemy(boss=false) {
+  const big = !boss && Math.random() < .3;
+
+  const hp = boss
+    ? 150 + level*35
+    : big ? 85 : 48;
+
+  return {
+    x:boss ? 720 : 650+Math.random()*80,
+    y:370,
+    w:boss ? 65 : big ? 58 : 43,
+    h:boss ? 115 : big ? 100 : 85,
+    hp:hp,
+    maxHp:hp,
+    damage:boss ? 12 : big ? 9 : 5,
+    speed:boss ? 1.5 : big ? 1.1 : 1.5,
+    type:boss ? "BOSS" : big ? "BIG GOON" : "GOON",
+    boss:boss,
+    color:boss ? "#7626a8" : big ? "#a63b25" : "#354b85",
+    attack:0,
+    hurt:0,
+    cooldown:Math.random()*50+30,
+    facing:-1
+  };
+}
+
+function spawnNext() {
+  if(defeated >= 5) {
+    enemy = createEnemy(true);
+    showMessage(
+      level===4 ? "FINAL BOSS: KALA DON!" :
+      "BOSS FIGHT: "+levels[level].boss,
+      130
+    );
+  } else {
+    enemy = createEnemy(false);
+  }
+}
+
+function startLevel() {
+  defeated=0;
+  enemies=[];
+  potions=[];
+  particles=[];
+  potionCount=0;
+
+  player.hp=Math.min(100,player.hp+15);
+  player.stamina=100;
+  player.x=150;
+
+  spawnNext();
+  showMessage(levels[level].name,120);
+}
+
+function startGame() {
+  level=0;
+  score=0;
+  coins=0;
+  player.hp=100;
+  player.stamina=100;
+  player.x=150;
+  player.jump=0;
+  gameState="playing";
+
+  $("screen").style.display="none";
+  startLevel();
+  sound(500,.2);
+}
+
+$("startBtn").onclick=startGame;
+
+function drawBackground() {
+  const type=levels[level].bg;
+
+  const skies=[
+    ["#45a4d7","#b7d7e8"],
+    ["#ed9b4b","#ffdb8d"],
+    ["#080f35","#25285e"],
+    ["#151b24","#35414c"],
+    ["#240b35","#612447"]
+  ];
+
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,skies[type][0]);
+  g.addColorStop(1,skies[type][1]);
+  ctx.fillStyle=g;
+  ctx.fillRect(0,0,W,H);
+
+  if(type===2 || type===3 || type===4) {
+    ctx.fillStyle="#fff1bb";
+    ctx.beginPath();
+    ctx.arc(740,85,35,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  if(type===0 || type===2) {
+    for(let i=0;i<9;i++) {
+      const x=i*110;
+      const height=100+(i%3)*45;
+
+      ctx.fillStyle=type===0?"#455568":"#14182d";
+      ctx.fillRect(x,300-height,85,height);
+
+      ctx.fillStyle="#ffd56d";
+      for(let j=0;j<3;j++) {
+        ctx.fillRect(x+12+j*22,315-height,10,13);
+      }
+    }
+  }
+
+  if(type===1) {
+    for(let i=0;i<7;i++) {
+      ctx.fillStyle=["#c43d25","#277b59","#db8e26"][i%3];
+      ctx.fillRect(i*135,230,110,145);
+
+      ctx.fillStyle="#ffe5a2";
+      ctx.fillRect(i*135+15,250,80,18);
+    }
+    ctx.fillStyle="#fce6a3";
+    ctx.fillRect(0,215,W,8);
+  }
+
+  if(type===3) {
+    ctx.fillStyle="#252e39";
+    for(let i=0;i<5;i++) {
+      ctx.fillRect(i*190,160,100,210);
+    }
+
+    ctx.strokeStyle="#ffb42c";
+    ctx.lineWidth=5;
+    for(let i=0;i<4;i++) {
+      ctx.beginPath();
+      ctx.moveTo(i*230,100);
+      ctx.lineTo(i*230+150,100);
+      ctx.stroke();
+    }
+  }
+
+  if(type===4) {
+    ctx.fillStyle="#40143d";
+    ctx.fillRect(70,90,760,280);
+    ctx.fillStyle="#a44a52";
+    ctx.fillRect(110,145,680,225);
+
+    for(let i=0;i<5;i++) {
+      ctx.fillStyle="#25102c";
+      ctx.fillRect(150+i*145,175,75,195);
+    }
+
+    ctx.fillStyle="#ffcf59";
+    ctx.fillRect(370,100,160,12);
+  }
+
+  ctx.fillStyle="#252c35";
+  ctx.fillRect(0,390,W,110);
+
+  ctx.fillStyle="#3d4552";
+  ctx.fillRect(0,390,W,7);
+
+  for(let i=0;i<10;i++) {
+    ctx.fillStyle="#626875";
+    ctx.fillRect(i*110+15,450,55,5);
+  }
+}
+
+function drawFighter(x,y,w,h,color,facing,isPlayer=false,type="") {
+  ctx.save();
+
+  ctx.translate(x+w/2,y);
+  ctx.scale(facing,1);
+
+  const hurtColor = isPlayer
+    ? player.hurt>0
+    : enemy && enemy.hurt>0;
+
+  if(hurtColor) color="#fff";
+
+  // Shadow
+  ctx.fillStyle="rgba(0,0,0,.35)";
+  ctx.beginPath();
+  ctx.ellipse(0,h, w*.75,9,0,0,Math.PI*2);
+  ctx.fill();
+
+  // Legs
+  ctx.fillStyle="#222533";
+  ctx.fillRect(-14,h-34,12,34);
+  ctx.fillRect(4,h-34,12,34);
+
+  // Shoes
+  ctx.fillStyle="#111";
+  ctx.fillRect(-19,h-7,20,8);
+  ctx.fillRect(4,h-7,21,8);
+
+  // Body
+  ctx.fillStyle=color;
+  ctx.fillRect(-20,29,40,h-62);
+
+  // Jacket details
+  if(isPlayer) {
+    ctx.fillStyle="#ffcc46";
+    ctx.fillRect(-3,31,5,h-64);
+    ctx.fillRect(-16,40,8,5);
+  }
+
+  // Arms
+  ctx.fillStyle=color;
+  ctx.fillRect(-27,34,10,29);
+  ctx.fillRect(17,34,10,29);
+
+  // Hands
+  ctx.fillStyle="#e9aa7c";
+  ctx.beginPath();
+  ctx.arc(-22,65,7,0,Math.PI*2);
+  ctx.arc(22,65,7,0,Math.PI*2);
+  ctx.fill();
+
+  // Head
+  ctx.fillStyle="#d99b72";
+  ctx.beginPath();
+  ctx.arc(0,17,20,0,Math.PI*2);
+  ctx.fill();
+
+  // Hair
+  ctx.fillStyle="#24202a";
+  ctx.beginPath();
+  ctx.arc(0,8,19,Math.PI,Math.PI*2);
+  ctx.fill();
+  ctx.fillRect(-17,7,34,7);
+
+  // Eyes
+  ctx.fillStyle="#111";
+  ctx.fillRect(7,16,4,4);
+
+  if(!isPlayer) {
+    ctx.fillStyle="#ddd";
+    ctx.fillRect(-15,25,30,4);
+  }
+
+  if(isPlayer && player.blocking) {
+    ctx.fillStyle="#79c9ff";
+    ctx.fillRect(16,35,12,30);
+  }
+
+  if(isPlayer && player.attack>0) {
+    ctx.fillStyle=player.attackType==="special"?"#ff4d08":"#ffd06b";
+    ctx.beginPath();
+    ctx.arc(40,53,player.attackType==="special"?28:13,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+
+  ctx.fillStyle="white";
+  ctx.font="bold 12px Arial";
+  ctx.textAlign="center";
+  ctx.fillText(isPlayer?"AREN":type,x+w/2,y-10);
+}
+
+function drawHealthBar(e) {
+  if(!e) return;
+
+  const width=90;
+  const x=e.x+e.w/2-width/2;
+  const y=e.y-28;
+
+  ctx.fillStyle="#222";
+  ctx.fillRect(x,y,width,9);
+
+  ctx.fillStyle="#ff4040";
+  ctx.fillRect(x,y,width*(e.hp/e.maxHp),9);
+}
+
+function particle(x,y,color,size=5) {
+  particles.push({
+    x,y,
+    vx:(Math.random()-.5)*7,
+    vy:(Math.random()-.5)*7,
+    life:25,
+    color,size
+  });
+}
+
+function drawParticles() {
+  particles.forEach(p=>{
+    ctx.globalAlpha=p.life/25;
+    ctx.fillStyle=p.color;
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
+    ctx.fill();
+
+    p.x+=p.vx;
+    p.y+=p.vy;
+    p.life--;
+  });
+
+  ctx.globalAlpha=1;
+  particles=particles.filter(p=>p.life>0);
+}
+
+function attack(type) {
+  if(gameState!=="playing" || player.attack>0) return;
+
+  if(type==="special") {
+    if(player.stamina<35) {
+      showMessage("NOT ENOUGH STAMINA!",50);
+      return;
+    }
+    player.stamina-=35;
+  }
+
+  if(type==="punch" || type==="kick") {
+    if(player.stamina<8) return;
+    player.stamina-=8;
+  }
+
+  player.attack=type==="special"?35:18;
+  player.attackType=type;
+
+  sound(type==="special"?90:type==="kick"?130:200,.15);
+  shake=type==="special"?10:5;
+
+  const damage={
+    punch:13,
+    kick:20,
+    special:42
+  }[type];
+
+  if(enemy && Math.abs((player.x+player.w/2)-
+     (enemy.x+enemy.w/2))<115) {
+
+    enemy.hp-=damage;
+
+    enemy.hurt=10;
+
+    for(let i=0;i<12;i++) {
+      particle(enemy.x+enemy.w/2,enemy.y+45,
+        type==="special"?"#ff6200":"#ffe66b");
+    }
+
+    if(enemy.hp<=0) defeatEnemy();
+  }
+}
+
+function defeatEnemy() {
+  const wasBoss=enemy.boss;
+
+  score+=wasBoss?500:100;
+  coins+=wasBoss?10:2;
+
+  for(let i=0;i<20;i++) {
+    particle(enemy.x+enemy.w/2,enemy.y+40,"#ffd34e");
+  }
+
+  defeated++;
+  enemy=null;
+
+  if(!wasBoss && defeated%3===0 && potionCount<2) {
+    potions.push({
+      x:player.x+170,
+      y:365
+    });
+    potionCount++;
+    showMessage("❤️ HEALTH POTION APPEARED!",100);
+  } else if(wasBoss) {
+    if(level===4) {
+      gameState="win";
+      sound(700,.5,"sine");
+      sound(900,.6,"sine");
+      showEndScreen();
+      return;
+    }
+
+    level++;
+    startLevel();
+    return;
+  }
+
+  sound(650,.2,"sine");
+
+  setTimeout(()=>{
+    if(gameState==="playing" && !enemy) spawnNext();
+  },450);
+}
+
+function updatePlayer() {
+  if(keys.left) {
+    player.x-=player.speed;
+    player.facing=-1;
+  }
+
+  if(keys.right) {
+    player.x+=player.speed;
+    player.facing=1;
+  }
+
+  player.x=Math.max(0,Math.min(W-player.w,player.x));
+
+  player.blocking=!!keys.block && player.stamina>0;
+
+  if(player.blocking) {
+    player.stamina-=.18;
+  } else {
+    player.stamina=Math.min(100,player.stamina+.22);
+  }
+
+  if(player.attack>0) player.attack--;
+  if(player.hurt>0) player.hurt--;
+
+  if(player.jump>0 || player.vy!==0) {
+    player.jump+=player.vy;
+    player.vy+=.8;
+
+    if(player.jump>=0) {
+      player.jump=0;
+      player.vy=0;
+    }
+  }
+
+  if(keys.jump && player.jump===0) {
+    player.vy=-12;
+    player.jump=-1;
+    sound(300,.15);
+  }
+}
+
+function updateEnemy() {
+  if(!enemy) return;
+
+  if(enemy.hurt>0) enemy.hurt--;
+
+  const distance=player.x-enemy.x;
+
+  if(Math.abs(distance)>65) {
+    enemy.x+=Math.sign(distance)*enemy.speed;
+  } else {
+    enemy.cooldown--;
+
+    if(enemy.cooldown<=0) {
+      enemy.attack=20;
+      enemy.cooldown=enemy.boss?45:65;
+
+      if(!player.blocking) {
+        player.hp-=enemy.damage;
+        player.hurt=12;
+        sound(100,.12);
+        shake=7;
+        particle(player.x+20,player.y+40,"#ff5252");
+
+        if(player.hp<=0) {
+          player.hp=0;
+          gameState="over";
+          showEndScreen();
+        }
+      } else {
+        showMessage("BLOCKED!",20);
+      }
+    }
+  }
+
+  if(enemy.attack>0) enemy.attack--;
+}
+
+function updatePotions() {
+  potions.forEach(p=>{
+    if(Math.abs(player.x-p.x)<40) {
+      player.hp=Math.min(100,player.hp+30);
+      score+=50;
+      p.collected=true;
+      sound(700,.25,"sine");
+      showMessage("+30 HEALTH!",70);
+    }
+  });
+
+  potions=potions.filter(p=>!p.collected);
+}
+
+function drawPotions() {
+  potions.forEach(p=>{
+    ctx.fillStyle="#f5f5f5";
+    ctx.fillRect(p.x,365,22,28);
+    ctx.fillStyle="#e83e52";
+    ctx.fillRect(p.x+8,370,6,18);
+    ctx.fillRect(p.x+2,376,18,6);
+    ctx.fillStyle="#fff";
+    ctx.fillRect(p.x+6,358,10,8);
+  });
+}
+
+function updateHUD() {
+  $("playerHealth").style.width=player.hp+"%";
+  $("healthText").textContent=Math.ceil(player.hp)+" / 100";
+
+  $("stamina").style.width=player.stamina+"%";
+  $("staminaText").textContent=Math.ceil(player.stamina);
+
+  $("enemyHealth").style.width=enemy?
+    Math.max(0,enemy.hp/enemy.maxHp*100)+"%":"0%";
+
+  $("enemyText").textContent=enemy?
+    enemy.type+" "+Math.max(0,Math.ceil(enemy.hp)):"Defeated";
+
+  $("score").textContent=score;
+  $("coins").textContent=coins;
+  $("level").textContent=level+1;
+
+  const progress=(level*6+defeated)/30*100;
+  $("progressFill").style.width=Math.min(100,progress)+"%";
+}
+
+function drawGame() {
+  ctx.save();
+
+  if(shake>0) {
+    ctx.translate(
+      (Math.random()-.5)*shake,
+      (Math.random()-.5)*shake
+    );
+    shake*=.85;
+  }
+
+  drawBackground();
+
+  // Coins
+  ctx.fillStyle="#ffd343";
+  ctx.font="bold 18px Arial";
+  ctx.fillText("★",80,355);
+
+  drawPotions();
+
+  const py=player.y+player.jump;
+  drawFighter(
+    player.x,py,player.w,player.h,
+    "#d52e36",player.facing,true
+  );
+
+  if(enemy) {
+    drawFighter(
+      enemy.x,enemy.y,enemy.w,enemy.h,
+      enemy.color,enemy.facing,false,enemy.type
+    );
+    drawHealthBar(enemy);
+  }
+
+  drawParticles();
+
+  if(messageTimer>0) {
+    ctx.textAlign="center";
+    ctx.font="bold 28px Arial";
+    ctx.fillStyle="#ffd13b";
+    ctx.shadowColor="#000";
+    ctx.shadowBlur=8;
+    ctx.fillText(message,W/2,90);
+    ctx.shadowBlur=0;
+    messageTimer--;
+  }
+
+  ctx.restore();
+}
+
+function showEndScreen() {
+  $("screen").style.display="flex";
+
+  if(gameState==="win") {
+    $("screen").innerHTML=`
+      <h2>🏆 YOU SAVED THE CITY! 🏆</h2>
+      <p>Congratulations, AREN!</p>
+      <p>You defeated Kala Don and his entire gang.</p>
+      <h2>FINAL SCORE: ${score}</h2>
+      <p>🪙 Coins collected: ${coins}</p>
+      <button class="mainBtn" onclick="startGame()">
+        PLAY AGAIN
+      </button>
+    `;
+  } else {
+    $("screen").innerHTML=`
+      <h2>💀 GAME OVER</h2>
+      <p>Aren needs another chance to save the city!</p>
+      <h2>SCORE: ${score}</h2>
+      <p>Level reached: ${level+1}</p>
+      <button class="mainBtn" onclick="startGame()">
+        RESTART GAME
+      </button>
+    `;
+  }
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+  frame++;
+
+  if(gameState==="playing") {
+    updatePlayer();
+    updateEnemy();
+    updatePotions();
+    updateHUD();
+  }
+
+  drawGame();
+}
+
+loop();
+
+// Keyboard controls
+const keyMap={
+  a:"left",
+  arrowleft:"left",
+  d:"right",
+  arrowright:"right",
+  j:"punch",
+  k:"kick",
+  l:"block",
+  u:"special",
+  " ":"jump"
+};
+
+window.addEventListener("keydown",e=>{
+  const key=e.key.toLowerCase();
+  const action=keyMap[key];
+
+  if(action) {
+    e.preventDefault();
+    keys[action]=true;
+
+    if(!e.repeat) {
+      if(action==="punch" || action==="kick" ||
+         action==="special") {
+        attack(action);
+      }
+    }
+  }
+});
+
+window.addEventListener("keyup",e=>{
+  const action=keyMap[e.key.toLowerCase()];
+  if(action) keys[action]=false;
+});
+
+window.addEventListener("blur",()=>{
+  Object.keys(keys).forEach(k=>keys[k]=false);
+});
+
+// Mobile controls
+document.querySelectorAll(".control").forEach(btn=>{
+  const action=btn.dataset.key;
+
+  btn.addEventListener("pointerdown",e=>{
+    e.preventDefault();
+    btn.setPointerCapture(e.pointerId);
+
+    if(action==="punch" || action==="kick" ||
+       action==="special") {
+      attack(action);
+    } else {
+      keys[action]=true;
+    }
+  });
+
+  const release=()=>{
+    keys[action]=false;
+  };
+
+  btn.addEventListener("pointerup",release);
+  btn.addEventListener("pointercancel",release);
+  btn.addEventListener("lostpointercapture",release);
+});
+</script>
+
+</body>
+</html>
